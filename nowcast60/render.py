@@ -60,7 +60,9 @@ def render(report):
         for field, name, unit in (
             ("temp_c", "", temp),
             ("local_temp_c", "local estimate ", temp),
+            ("trial_temp_c", "station trial ", temp),
             ("wind_mps", "wind ", speed),
+            ("trial_wind_mps", "station trial wind ", speed),
             ("gust_mps", "gust ", speed),
             ("local_gust_mps", "local gust ", speed),
             ("precip_mm", "precip ", length),
@@ -114,6 +116,18 @@ def render(report):
                 f"Storm {storm['id']} · edge {distance(storm['scan_gap_km'])} at scan · "
                 f"hail ≥1 in {p['hail']:g}% · wind ≥50 kt {p['wind']:g}% · tornado {p['tornado']:g}%"
             )
+            indicators = storm.get("radar_and_satellite", {})
+            parts = []
+            for key, unit in (
+                ("composite_dbz", "dBZ"),
+                ("estimated_max_hail_in", "in estimated hail"),
+                ("glm_flashes_5min", "GOES flashes/5 min"),
+                ("satellite_growth_pct_per_min", "%/min cloud growth"),
+            ):
+                if key in indicators:
+                    parts.append(f"{indicators[key]:g} {unit}")
+            if parts:
+                lines.append("  Storm features · " + " · ".join(parts))
             motion = storm["experimental_motion"]
             if motion:
                 lines.append(
@@ -123,6 +137,24 @@ def render(report):
                 )
     else:
         lines.append(f"Storm-specific hail, wind and tornado guidance {storms['status']}.")
+    radar = feeds.get("radar", {})
+    if radar.get("status") == "available":
+        peak = radar["peak_within_3km_dbz"]
+        observed = f"peak {peak:g} dBZ" if peak is not None else "no echo value"
+        lines.append(f"MRMS at {at(radar['valid_at'])} · {observed} within 3 km")
+        if radar["projection"] == "two_motion_estimates":
+            for dbz in ("25", "40", "50"):
+                first = [t["first_echo_min_by_dbz"][dbz] for t in radar["tracks"]]
+                if any(x is not None for x in first):
+                    estimates = " and ".join(
+                        "no crossing" if x is None else f"+{x} min" for x in first
+                    )
+                    lines.append(f"  {dbz} dBZ · projected first echoes {estimates}")
+            lines.append("  Echo timing is experimental. Ground conditions may differ.")
+        else:
+            lines.append("  Insufficient evidence for reliable echo motion.")
+    elif radar.get("status") and radar["status"] != "unsupported":
+        lines.append("Direct radar · " + radar["status"])
     if report["history"]:
         h = report["history"]
         if h["recent"]:
@@ -140,7 +172,14 @@ def render(report):
                 "Past peak gusts after similar readings (examples only) · " + ", ".join(values)
             )
     s = feeds["station"]
-    if s["status"] == "available":
+    records = feeds.get("surface", {}).get("stations", [])
+    if records:
+        for record in records[:4]:
+            lines.append(
+                f"METAR {record['id']} · {distance(record['distance_km'])} away · "
+                f"{at(record['observed_at'])} · {readings(record)}"
+            )
+    if s["status"] == "available" and s["station"] not in {r["id"] for r in records[:4]}:
         lines.append(
             f"NWS station {s['station']} · {distance(s['distance_km'])} away · "
             f"{at(s['observed_at'])} · {readings(s)}"

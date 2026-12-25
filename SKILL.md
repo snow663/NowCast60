@@ -36,6 +36,14 @@ Alternatively call MCP tool forecast60 with a site or location. For private writ
 - Include source links, freshness, attribution and any limitations. State if a named location's history failed to save. A single request ends with one snapshot.
 - On exit 3, read the JSON for warnings and partial information even though a full forecast was unavailable. Exit 2 means an input or execution problem. Do not reuse a stale forecast in either case.
 
+## Interpret the additional evidence
+
+- feeds.surface contains nearby METAR observations in SI units. Check distance, age, elevation and flow direction. An airport can also be the NWS observation site. Count it once.
+- feeds.station_comparison explains which readings support trial_temp_c and trial_wind_mps. These are experimental alternatives. Never stack them with local adjustments. Inspect history.skill_by_lead for paired performance and sample counts.
+- In feeds.storm, radar_and_satellite and evidence_change are storm features already used by NOAA. Keep estimated maximum hail, GOES lightning and cloud growth distinct from local observations. Check the scan time and the remaining part of its one-hour window.
+- feeds.radar contains optional direct radar sampling. Give the latest scan time, the time of the request and any differences between projected tracks. Convert minute offsets from window_start, including a zero offset. Null means no crossing projected for that scenario. Missing data or conflicting motion mean no usable projection. Neither dBZ nor a track provides a gust countdown.
+- Use [the field guide](docs/field-guide.md) to interpret the calculations. When running from a ZIP, use the archive path in place of -m nowcast60 and read START_HERE.md.
+
 ## If code execution is unavailable
 
 Use [the web-only procedure](docs/agents.md#web-only-fallback) if you can fetch fresh sources. If neither live tools nor current source documents are available, explain the gap, direct the user to official warnings and request timestamped data. Never claim the local database was updated if the host cannot persist it.

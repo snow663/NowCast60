@@ -6,6 +6,7 @@ from .common import HOUR, clock, get, resolve, stamp, zone
 from .community import DEFAULT, nearby
 from .history import adjust, database, history, profile, save
 from .providers import collect
+from .surface import blend
 
 
 def forecast(
@@ -20,7 +21,14 @@ def forecast(
     else:
         place = resolve(location, units, country, fetch)
     start = now or clock()
-    feeds = collect(place, start, fetch)
+    local = None
+    if site:
+        try:
+            with database(site) as db:
+                local = history(db, start)
+        except (sqlite3.Error, ValueError):
+            pass
+    feeds = collect(place, start, fetch, local.get("recent") if local else None)
     zone_name = (
         feeds["model"].get("timezone") or feeds.get("grid", {}).get("timezone") or place["timezone"]
     )
@@ -42,7 +50,7 @@ def forecast(
         local_end=(start + HOUR).astimezone(tz).isoformat(),
         feeds=feeds,
         community=nearby(place, start, community),
-        history=None,
+        history=local,
         persisted=False,
         instructions="Official warnings take priority. Do not wait for confirmation. "
         "Missing, unsupported or empty data never means all clear. "
@@ -57,17 +65,19 @@ def forecast(
         if available
         and feeds["alerts"]["status"] == "available"
         and feeds["storm"]["status"] == "available"
+        and feeds["radar"]["status"] == "available"
+        and feeds["surface"]["status"] == "available"
         else "limited"
         if available or hourly
         else "no_full_forecast"
     )
+    blend(report)
     report["issued_at"] = stamp(now or clock())
     if site:
         try:
             with database(site) as db:
-                local = history(db, start)
-                report["history"] = local
-                adjust(local, feeds["model"].get("rows", []))
+                if local:
+                    adjust(local, feeds["model"].get("rows", []))
                 report["persisted"] = True
                 save(db, report)
         except (OSError, sqlite3.Error, ValueError) as e:

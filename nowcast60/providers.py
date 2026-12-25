@@ -1,13 +1,30 @@
 """Live inputs stay separate so that one failed feed cannot conceal a warning."""
 
 import re
+import struct
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from http.client import HTTPException
 from urllib.parse import urlencode
 
-from .common import HOUR, MIN, NWS, OM, PS, clock, distance, get, number, parse, stamp
+from .common import (
+    HOUR,
+    MIN,
+    MRMS,
+    NWS,
+    OM,
+    PS,
+    clock,
+    distance,
+    get,
+    number,
+    parse,
+    stamp,
+)
+from .radar import radar
 from .storms import SCOPE, probsevere
+from .surface import METAR, observations, residuals
 
 FIELDS = {
     "temperature_2m": ("temp_c", -110, 80, "°C"),
@@ -27,6 +44,9 @@ FEED_ERRORS = (
     OverflowError,
     OSError,
     HTTPException,
+    struct.error,
+    EOFError,
+    zlib.error,
 )
 
 
@@ -247,7 +267,7 @@ def grid(url, fetch):
     )
 
 
-def collect(site, now=None, fetch=get):
+def collect(site, now=None, fetch=get, local=None):
     now = now or clock()
     lat, lon, country = site["lat"], site["lon"], site.get("country")
     point = f"{lat:.4f},{lon:.4f}"
@@ -263,12 +283,21 @@ def collect(site, now=None, fetch=get):
     )
     conus = 24 <= lat <= 50 and -126 <= lon <= -66
     feeds = {k: {"status": "unsupported"} for k in ("alerts", "storm", "hourly", "station")}
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    feeds["radar"] = {"status": "unsupported"}
+
+    def surface():
+        network = safe(observations, METAR, site, now, fetch)
+        comparison = safe(residuals, OM, site, network.get("stations", []), now, local, fetch)
+        return network, comparison
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        stations = pool.submit(surface)
         jobs = {"model": pool.submit(safe, model, OM, site, now, fetch)}
         if possible:
             jobs["alerts"] = pool.submit(safe, alerts, at, at, now, fetch)
             if conus and country == "US":
                 jobs["storm"] = pool.submit(safe, probsevere, PS, site, now, fetch)
+                jobs["radar"] = pool.submit(safe, radar, MRMS, site, now, fetch)
             area = safe(grid, pt, pt, fetch)
             feeds["grid"] = area
             if area["status"] == "available":
@@ -277,6 +306,7 @@ def collect(site, now=None, fetch=get):
                 jobs["station"] = pool.submit(safe, nws_observation, base, base, site, now, fetch)
                 if conus and "storm" not in jobs and area["state"]:
                     jobs["storm"] = pool.submit(safe, probsevere, PS, site, now, fetch)
+                    jobs["radar"] = pool.submit(safe, radar, MRMS, site, now, fetch)
             else:
                 for key in ("hourly", "station"):
                     feeds[key] = area
@@ -284,6 +314,7 @@ def collect(site, now=None, fetch=get):
                     feeds["storm"] = dict(status="unavailable", reason="US coverage not verified")
                 if not country:
                     feeds["unknown_area"] = True
+        feeds["surface"], feeds["station_comparison"] = stations.result()
         for name, task in jobs.items():
             feeds[name] = task.result()
     if feeds.get("unknown_area") and not feeds["alerts"].get("items"):

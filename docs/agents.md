@@ -30,6 +30,9 @@ Exit 0 means the full hour was covered by at least one forecast. Read each feed'
 | feeds.alerts, feeds.hourly, feeds.station | NWS alerts, original hourly periods and nearby observations |
 | feeds.model.rows | UTC intervals with provider sample time, units in field names and optional local estimates |
 | feeds.storm.storms | Current edge distance, storm probabilities, change in percentage points, optional experimental motion |
+| feeds.surface, feeds.station_comparison | Nearby METAR observations, station-specific model errors and the experimental local estimate |
+| feeds.radar | Optional MRMS echo timing scenarios with source timestamps |
+| history.skill_by_lead | Paired errors by variable, method and forecast horizon |
 | history, community | Local history and separately labeled community context |
 | persisted | Whether this snapshot was recorded locally |
 

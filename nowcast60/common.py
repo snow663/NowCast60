@@ -14,6 +14,7 @@ HOUR = 60 * MIN
 MPH = 2.2369362920544
 NWS = "https://api.weather.gov"
 PS = "https://mrms.ncep.noaa.gov/ProbSevere/PROBSEVERE/"
+MRMS = "https://noaa-mrms-pds.s3.amazonaws.com/"
 OM = "https://api.open-meteo.com/v1/forecast"
 GEO = "https://geocoding-api.open-meteo.com/v1/search"
 
@@ -63,12 +64,14 @@ def get(url):
     """Only provider endpoints constructed by the application are fetched."""
     contact = os.environ.get("NOWCAST60_CONTACT", "https://github.com/snow663/NowCast60")
     req = urllib.request.Request(
-        url, headers={"User-Agent": f"NowCast60/0.1 ({contact})", "Cache-Control": "no-cache"}
+        url, headers={"User-Agent": f"NowCast60/0.2 ({contact})", "Cache-Control": "no-cache"}
     )
     with urllib.request.urlopen(req, timeout=14) as response:
         data = response.read(16_000_001)
         if len(data) > 16_000_000:
             raise ValueError("Feed exceeds size limit")
+        if url.startswith(MRMS) and not url.endswith(".json"):
+            return data if url.endswith(".gz") else data.decode("utf-8")
         if url == PS:
             return data.decode("utf-8")
         return json.loads(data)

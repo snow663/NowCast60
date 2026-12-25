@@ -10,6 +10,7 @@ from pathlib import Path
 from statistics import mean, median
 
 from .common import HOUR, MIN, MPH, clock, number, parse, stamp
+from .verify import remember, skill
 
 RANGES = {
     "temp_c": (-110, 65),
@@ -138,6 +139,7 @@ def add(alias, rows, now=None):
 
 def save(db, report):
     """Keep every issue. Score the first forecast made before each full source bin."""
+    remember(db, report)
     issued = report["issued_at"]
     db.execute(
         "INSERT INTO forecasts(issued,report) VALUES (?,?)",
@@ -229,6 +231,7 @@ def history(db, now):
         temp_c=correction(temps, 3),
         gust_mps=correction(gusts, 5, floor=0),
         similar_hours=similar_hours(db, recent),
+        skill_by_lead=skill(db, now),
     )
 
 

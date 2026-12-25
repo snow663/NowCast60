@@ -139,6 +139,8 @@ class ForecastTests(unittest.TestCase):
 
     def test_outside_us_and_failure(self):
         def fetch(url):
+            if "aviationweather.gov" in url:
+                return []
             self.assertTrue(url.startswith(OM))
             doc = meteo()
             doc.update(latitude=-1.3, longitude=36.8, timezone="Africa/Nairobi")

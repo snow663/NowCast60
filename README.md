@@ -8,6 +8,27 @@ After setting up a saved site, just ask **“Update the next hour for home.”**
 
 **Act on official warnings immediately.** This experimental tool runs on request. It does not monitor storms between requests, send warnings or confirm tornadoes. No local accuracy or extra warning time is guaranteed.
 
+## Hand it to a chat
+
+Give your assistant [the chat guide](docs/chat.md) and your chosen location. For a single runnable upload, build the portable archive from this checkout. A chat with Python and outbound web access can run it directly. A browsing-only chat can follow the manual path in START_HERE.md.
+
+~~~sh
+python -m tools.build_chat
+python dist/NowCast60-Chat.zip now "Newell, SD"
+~~~
+
+The archive contains source, instructions and examples. It excludes keys, databases and community submissions. Use a current checkout to include the latest contributions.
+
+## What changed in 0.2
+
+- Compare each nearby airport's observation with the model at that station and time. Weight eligible differences by age, distance and wind direction. Keep the resulting local trial beside the raw forecast.
+- Inspect storm-scale radar and GOES satellite features and their changes between NOAA scans. For direct point-centered radar analysis install the radar extra with the command below. It projects echo movement from three archived composites, accounting for scan age.
+- Score predictions against later local readings by lead time. Review the [Newell replay, limits and future mobile API](docs/field-guide.md).
+
+~~~sh
+python -m pip install -e ".[radar]"
+~~~
+
 ## Run from a checkout
 
 Use Python 3.11 or newer. The command line needs no API keys or extra packages for personal use. Substitute python3 or py -3.12 for python as appropriate.
@@ -36,6 +57,8 @@ Use a city with region and country, or decimal latitude followed by longitude. A
 | [Open-Meteo](https://open-meteo.com/en/docs) | Weather conditions, precipitation, wind, gusts and temperature | Global model guidance where available. Some quarter-hour values are interpolated from hourly data. |
 | [National Weather Service](https://www.weather.gov/documentation/services-web-api) | Active point alerts, hourly forecast and a nearby observation with distance and age | Supported US areas. Always consult official warnings directly. |
 | [NOAA ProbSevere v3](https://cimss.ssec.wisc.edu/probsevere/ps/) | Machine-learning guidance for severe hail, thunderstorm gusts and tornadoes | Contiguous US. Probabilities apply to a storm over the hour after the scan. |
+| [Aviation Weather Center](https://aviationweather.gov/data/api/) | Nearby measurements, trends and model comparisons | Worldwide where airport observations are available. |
+| [MRMS](https://registry.opendata.aws/noaa-mrms-pds/) | Optional point-centered radar motion | Contiguous US. Echoes aloft may differ from ground effects. |
 | Private history | User observations, prior forecasts, similar hours and tested local adjustments | Each site has its own database. New sites use the unadjusted model. |
 | [Shared observations](community/) | Identify nearby contributions and review station history | Opt-in contributions from the current checkout. Unverified and separate from your site's measurements. |
 

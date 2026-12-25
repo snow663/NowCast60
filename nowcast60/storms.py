@@ -68,6 +68,28 @@ def probabilities(feature):
     return result
 
 
+def evidence(feature):
+    """Expose storm attributes already consumed by the NOAA model, never count them twice."""
+    info = feature.get("properties", {})
+    result = {}
+    for name, key, low, high in (
+        ("COMPREF", "composite_dbz", -40, 100),
+        ("MESH", "estimated_max_hail_in", 0, 15),
+        ("MAXLLAZ", "low_level_azimuthal_shear_s-1", 0, 1),
+        ("EchoTop_50", "echo_top_50dbz_km", 0, 30),
+        ("AVG_BEAM_HGT", "beam_height_kft", 0, 70),
+        ("MaxFED", "glm_peak_flash_extent_density", 0, 100000),
+        ("AccumFCD", "glm_flashes_5min", 0, 1000000),
+        ("MAXRC_EMISS", "satellite_growth_pct_per_min", -100, 100),
+        ("ICP", "satellite_intense_convection_pct", 0, 100),
+    ):
+        try:
+            result[key] = number(info.get(name), low, high)
+        except (TypeError, ValueError):
+            continue
+    return result
+
+
 def approach(poly, old, seconds, age):
     """Translate the outer ring at a constant centroid velocity. No ETA claim."""
     x, y = centroid(poly)
@@ -113,6 +135,13 @@ def screen(current, old, site, now):
                     track = approach(p, polygon(before, site), seconds, (now - valid).total_seconds())
                 except (ValueError, TypeError, IndexError, KeyError):
                     pass
+            latest_evidence = evidence(f)
+            prior_evidence = evidence(previous[sid]) if change is not None else {}
+            change_evidence = {
+                k: round(v - prior_evidence[k], 5)
+                for k, v in latest_evidence.items()
+                if k in prior_evidence
+            }
             if dist <= 80 or (track and track["min_gap_km"] <= 20):
                 storms.append(
                     dict(
@@ -121,6 +150,8 @@ def screen(current, old, site, now):
                         storm_probability_pct=probs,
                         change_points=change,
                         experimental_motion=track,
+                        radar_and_satellite=latest_evidence,
+                        evidence_change=change_evidence,
                     )
                 )
         except (ValueError, TypeError, IndexError, KeyError):
@@ -136,6 +167,7 @@ def screen(current, old, site, now):
         valid_at=stamp(valid),
         valid_until=stamp(valid + HOUR),
         scope=SCOPE,
+        evidence_note="Storm-wide MRMS radar and GOES satellite features from ProbSevere. These are model inputs, not independent confirmations or measured hail at the site.",
         skipped_features=skipped,
         comparison_seconds=seconds if previous else None,
         storms=storms,

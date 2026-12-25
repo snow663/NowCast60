@@ -1,5 +1,7 @@
 # Forecast and verification methods
 
+See [the field guide](field-guide.md) for the additional METAR, satellite, direct radar, verification and API features in version 0.2.
+
 ## Scope
 
 NowCast60 assembles a single 60-minute briefing from existing forecasts, observations and storm guidance on each request. It uses NOAA's trained storm models where available. The local calculations are statistical comparisons and a simple motion extrapolation. No new tornado detector was trained or validated. Treat the results as experimental planning information and [follow official warnings immediately](https://www.weather.gov/safety/tornado-during).
