@@ -9,8 +9,9 @@ import sys
 from http.client import HTTPException
 
 from . import community
-from .common import clock, resolve
+from .common import PRESETS, clock, resolve
 from .history import add, csv_rows, database, history, init, profile
+from .regional import summary
 from .render import render
 from .service import forecast
 
@@ -28,13 +29,16 @@ def parser():
         ("import", "Load a CSV file of observations"),
         ("history", "View history and correction evidence"),
         ("share", "Preview a community contribution or write it locally"),
+        ("region", "Offline regional history and test scores"),
         ("station", "Review the historical record of a public station"),
         ("validate", "Check community station data"),
     ]:
         p = sub.add_parser(command, help=help_text)
         if command == "station":
             p.add_argument("station", help="Public ID like US/hills-west")
-        if command not in ("now", "validate", "station"):
+        if command == "region":
+            p.add_argument("region", choices=sorted(PRESETS))
+        if command not in ("now", "validate", "station", "region"):
             p.add_argument("site", help="Private site ID, e.g. home")
         if command in ("init", "now"):
             p.add_argument("location", help="City, region, country or latitude,longitude")
@@ -61,6 +65,8 @@ def parser():
 
 
 def run(a):
+    if a.command == "region":
+        return summary(a.region)
     if a.command == "init":
         return init(a.site, resolve(a.location, a.units, a.country))
     if a.command == "now":

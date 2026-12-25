@@ -5,7 +5,8 @@ import sqlite3
 from .common import HOUR, clock, get, resolve, stamp, zone
 from .community import DEFAULT, nearby
 from .history import adjust, database, history, profile, save
-from .providers import collect
+from .providers import collect, safe
+from .regional import match_region, summary
 from .surface import blend
 
 
@@ -58,6 +59,9 @@ def forecast(
         credits="Weather by Open-Meteo (CC BY 4.0), place search via GeoNames. "
         "US data where available from NOAA / NWS.",
     )
+    region = match_region(place)
+    if region:
+        report["region"] = safe(summary, region, region, place, feeds["surface"].get("stations", []))
     available = feeds["model"]["status"] == "available"
     hourly = feeds["hourly"]["status"] == "available"
     report["status"] = (

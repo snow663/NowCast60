@@ -64,7 +64,7 @@ def get(url):
     """Only provider endpoints constructed by the application are fetched."""
     contact = os.environ.get("NOWCAST60_CONTACT", "https://github.com/snow663/NowCast60")
     req = urllib.request.Request(
-        url, headers={"User-Agent": f"NowCast60/0.2 ({contact})", "Cache-Control": "no-cache"}
+        url, headers={"User-Agent": f"NowCast60/0.3 ({contact})", "Cache-Control": "no-cache"}
     )
     with urllib.request.urlopen(req, timeout=14) as response:
         data = response.read(16_000_001)
@@ -112,8 +112,22 @@ def point(lat, lon, label="", country=None, timezone="UTC", units="auto"):
     )
 
 
+# Public reference points only. Saved sites always retain their own coordinates.
+PRESETS = {
+    "newell-sd": point(44.7147, -103.4207, "Newell, South Dakota, US", "US", "America/Denver"),
+}
+
+
 def resolve(location, units="auto", country=None, fetch=get):
     """Use exact city matches and reject ambiguity instead of picking by population."""
+    key = location.strip().casefold()
+    if key in PRESETS:
+        preset = PRESETS[key]
+        if country and country.upper() != preset["country"]:
+            raise ValueError("Country does not match preset")
+        return point(
+            preset["lat"], preset["lon"], preset["name"], preset["country"], preset["timezone"], units
+        )
     parts = [v.strip() for v in location.split(",")]
     if any(not p for p in parts) or len(parts) > 4 or len(location) > 200:
         raise ValueError("Use a city, region, country or a decimal latitude,longitude")

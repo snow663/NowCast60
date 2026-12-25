@@ -14,10 +14,13 @@ def build(path):
         "SKILL.md",
         "LICENSE",
         "README.md",
+        "docs/chat.md",
         "docs/agents.md",
         "docs/data.md",
         "docs/methods.md",
         "docs/field-guide.md",
+        "docs/newell.md",
+        "nowcast60/data/newell-sd.json",
         "community/README.md",
         "CONTRIBUTING.md",
         "examples/observations.csv",
@@ -29,7 +32,10 @@ def build(path):
         def put(name, data):
             z.writestr(ZipInfo(name), data, compress_type=ZIP_DEFLATED)
 
-        put("START_HERE.md", (ROOT / "docs" / "chat.md").read_bytes())
+        guide = (ROOT / "docs" / "chat.md").read_text(encoding="utf-8")
+        if path.name == "NowCast60-Newell.zip":
+            guide = guide.replace("NowCast60-Chat.zip", path.name)
+        put("START_HERE.md", guide.replace("](newell.md)", "](docs/newell.md)"))
         put("__main__.py", "from nowcast60.__main__ import main\nraise SystemExit(main())\n")
         for name in files:
             put(name, (ROOT / name).read_bytes())

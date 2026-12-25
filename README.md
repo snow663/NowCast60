@@ -19,6 +19,19 @@ python dist/NowCast60-Chat.zip now "Newell, SD"
 
 The archive contains source, instructions and examples. It excludes keys, databases and community submissions. Use a current checkout to include the latest contributions.
 
+## Newell, South Dakota pilot · 0.3
+
+Run a live update with the public town preset, or inspect the historical study offline.
+
+~~~sh
+python -m nowcast60 now newell-sd
+python -m nowcast60 region newell-sd
+~~~
+
+Points within 80 km of Newell automatically use the [Newell regional profile](docs/newell.md). The forecast stays centered on the requested coordinates. Check storm-edge distances every 15 minutes, recent NWS storm reports with their issue times, and terrain differences between the site and nearby airports. Existing forecasts elsewhere are unchanged.
+
+In a retrospective comparison, projected storm outlines passed within 20 km of 44 of 65 selected severe reports at the event time. Stationary outlines covered 28. The sample cannot establish a false-alarm rate. A separate terrain experiment fell short of holding radar intensity steady, so it stays out of hazard forecasts.
+
 ## What changed in 0.2
 
 - Compare each nearby airport's observation with the model at that station and time. Weight eligible differences by age, distance and wind direction. Keep the resulting local trial beside the raw forecast.

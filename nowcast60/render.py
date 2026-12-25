@@ -98,6 +98,24 @@ def render(report):
         lines.append(f"NWS alert check {alerts['status']}. Check your local warning authority now.")
     elif not alerts["items"]:
         lines.append(f"No active alerts returned by NWS at {at(alerts['updated'])}.")
+    local_reports = feeds.get("local_reports")
+    if local_reports:
+        if local_reports["status"] != "available":
+            lines.append(f"Recent NWS storm reports · {local_reports['status']}")
+        if local_reports.get("items"):
+            lines.append("Recent NWS reports via Iowa State · other points, possible delays")
+            for item in local_reports["items"][:8]:
+                amount = ""
+                if "hail_in" in item:
+                    amount = f" · {length(item['hail_in'] * 25.4)} {item['method']}"
+                if "gust_mph" in item:
+                    amount = f" · {speed(item['gust_mph'] / MPH)} {item['method']}"
+                lines.append(
+                    f"  {at(item['observed_at'])} {item['event']}{amount} · "
+                    f"{distance(item['distance_km'])} {item['bearing']} · issued {at(item['issued_at'])}"
+                )
+            if len(local_reports["items"]) > 8:
+                lines.append("  More reports in JSON.")
     storms = feeds["storm"]
     if storms["status"] in ("available", "partial"):
         lines.append(
@@ -128,6 +146,20 @@ def render(report):
                     parts.append(f"{indicators[key]:g} {unit}")
             if parts:
                 lines.append("  Storm features · " + " · ".join(parts))
+            trial = storm.get("terrain_trial")
+            if trial:
+                delta = trial["projected_elevation_change_m"]
+                height = f"{round(delta / 0.3048):+d} ft" if usa else f"{delta:+d} m"
+                lines.append(
+                    f"  Research · terrain change under projected storm center in 24 min {height}"
+                )
+            regional = storm.get("regional_track")
+            if regional:
+                timeline = " · ".join(
+                    f"+{s['lead_min']}m {distance(s['edge_gap_km'])}"
+                    for s in regional["edge_projection"]
+                )
+                lines.append("  Experimental projected edge distance from target · " + timeline)
             motion = storm["experimental_motion"]
             if motion:
                 lines.append(
@@ -171,6 +203,13 @@ def render(report):
             lines.append(
                 "Past peak gusts after similar readings (examples only) · " + ", ".join(values)
             )
+    region = report.get("region", {})
+    if region.get("area_elevation_m") is not None:
+        meters = region["area_elevation_m"]
+        display = f"{round(meters / 0.3048):,} ft" if usa else f"{meters} m"
+        lines.append(
+            f"Regional pilot · {region['reference']} · USGS area elevation at target ≈ {display}"
+        )
     s = feeds["station"]
     records = feeds.get("surface", {}).get("stations", [])
     if records:

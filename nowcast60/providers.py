@@ -22,7 +22,9 @@ from .common import (
     parse,
     stamp,
 )
+from .local_reports import IEM, OFFICES, recent
 from .radar import radar
+from .regional import match_region
 from .storms import SCOPE, probsevere
 from .surface import METAR, observations, residuals
 
@@ -293,6 +295,9 @@ def collect(site, now=None, fetch=get, local=None):
     with ThreadPoolExecutor(max_workers=8) as pool:
         stations = pool.submit(surface)
         jobs = {"model": pool.submit(safe, model, OM, site, now, fetch)}
+        region = match_region(site)
+        if region in OFFICES:
+            jobs["local_reports"] = pool.submit(safe, recent, IEM, region, site, now, fetch)
         if possible:
             jobs["alerts"] = pool.submit(safe, alerts, at, at, now, fetch)
             if conus and country == "US":

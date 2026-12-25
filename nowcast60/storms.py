@@ -3,6 +3,7 @@
 import math
 import re
 from datetime import UTC, datetime
+from http.client import HTTPException
 from urllib.error import URLError
 
 from .common import HOUR, MIN, PS, get, number, stamp
@@ -90,15 +91,31 @@ def evidence(feature):
     return result
 
 
-def approach(poly, old, seconds, age):
-    """Translate the outer ring at a constant centroid velocity. No ETA claim."""
+def velocity(poly, old, seconds):
+    """Storm translation in kilometers per second from two polygon centroids."""
     x, y = centroid(poly)
     a, b = centroid(old)
     dx, dy = (x - a) / seconds, (y - b) / seconds
-    speed = 3600 * math.hypot(dx, dy)
-    if speed > 160 or gap(poly) > 250:
+    if 3600 * math.hypot(dx, dy) > 160:
+        raise ValueError("Unreliable storm motion")
+    return dx, dy
+
+
+def projected_gap(poly, velocity_km_s, seconds):
+    dx, dy = velocity_km_s
+    return gap(poly, -dx * seconds, -dy * seconds)
+
+
+def approach(poly, old, seconds, age):
+    """Translate the outer ring at a constant centroid velocity. No ETA claim."""
+    if gap(poly) > 250:
         return None
-    samples = [(gap(poly, -dx * (age + m * 60), -dy * (age + m * 60)), m) for m in range(0, 61, 2)]
+    try:
+        v = velocity(poly, old, seconds)
+    except ValueError:
+        return None
+    speed = 3600 * math.hypot(*v)
+    samples = [(projected_gap(poly, v, age + m * 60), m) for m in range(0, 61, 2)]
     near = [m for d, m in samples if d <= 20]
     return {
         "speed_kmh": round(speed, 1),
@@ -190,6 +207,7 @@ def probsevere(site, now, fetch=get):
         raise ValueError("Mismatched scan timestamp")
     prior = [dt for dt in files if 3 * MIN <= latest - dt <= 12 * MIN]
     old = None
+    t = None
     if prior:
         t = min(prior, key=lambda d: abs(latest - d - 6 * MIN))
         try:
@@ -201,8 +219,33 @@ def probsevere(site, now, fetch=get):
                 and all("ID" in f["properties"] for f in candidate["features"])
             ):
                 old = candidate
-        except (OSError, URLError, ValueError, TypeError, KeyError):
+        except (OSError, URLError, HTTPException, ValueError, TypeError, KeyError, IndexError):
             pass
     result = screen(data, old, site, now)
     result.update(url=files[latest], previous_url=files[t] if old else None)
+    if result["storms"]:
+        # Optional regional context must never suppress a successful NOAA screen.
+        from .regional import compare, match_region
+
+        key = match_region(site)
+        candidates = [dt for dt in files if 10 * MIN <= latest - dt <= 14 * MIN]
+        if key and candidates:
+            earlier = min(candidates, key=lambda dt: abs(latest - dt - 12 * MIN))
+            try:
+                reference = old if old and earlier == t else fetch(files[earlier])
+                if scan_time(reference) != earlier:
+                    raise ValueError("Mismatched prior regional scan")
+                compare(key, result["storms"], data, reference, site, now)
+                result["regional_comparison_url"] = files[earlier]
+            except (
+                OSError,
+                HTTPException,
+                ValueError,
+                TypeError,
+                KeyError,
+                AttributeError,
+                IndexError,
+                OverflowError,
+            ):
+                result["regional_comparison_status"] = "unavailable"
     return result

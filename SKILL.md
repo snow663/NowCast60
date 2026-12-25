@@ -36,6 +36,10 @@ Alternatively call MCP tool forecast60 with a site or location. For private writ
 - Include source links, freshness, attribution and any limitations. State if a named location's history failed to save. A single request ends with one snapshot.
 - On exit 3, read the JSON for warnings and partial information even though a full forecast was unavailable. Exit 2 means an input or execution problem. Do not reuse a stale forecast in either case.
 
+## Newell regional pilot
+
+Use newell-sd when the user requests the public Newell, South Dakota point. Preserve a supplied point or saved site. The regional profile activates within 80 km of town. Use feeds.local_reports for time-stamped NWS observations, including method, distance and bulletin time. Never present an earlier report as an active warning or a confirmation at the site. Empty results cannot exclude hazards. In feeds.storm compare regional_track samples at 15-minute intervals from window_start against experimental_motion and the radar scenarios. Flag disagreement. A zero gap means the point lies inside the projected outline. No exact arrival time is implied. The region archive and terrain_trial are research context only. Never use either to change risk estimates. See [the local study](docs/newell.md).
+
 ## Interpret the additional evidence
 
 - feeds.surface contains nearby METAR observations in SI units. Check distance, age, elevation and flow direction. An airport can also be the NWS observation site. Count it once.
