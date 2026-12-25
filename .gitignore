@@ -1,0 +1,19 @@
+# All station profiles, observations and saved forecasts belong outside Git.
+*.db
+*.db-*
+*.sqlite*
+*.jsonl
+*.csv
+!examples/*.csv
+.env*
+.local/
+history/
+__pycache__/
+.venv/
+*.egg-info/
+dist/
+build/
+*.pyc
+.pytest_cache/
+!community/**/*.csv
+.ruff_cache/
